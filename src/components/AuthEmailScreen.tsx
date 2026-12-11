@@ -79,6 +79,41 @@ export const AuthEmailScreen: React.FC<AuthEmailScreenProps> = ({
           throw new Error('A senha deve ter no mínimo 6 caracteres.');
         }
 
+        // Cria a conta já confirmada via API (sem exigir confirmação por e-mail)
+        const signupRes = await fetch('/api/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: cleanEmail,
+            password,
+            fullName: fullName.trim(),
+            creci: creci.trim(),
+            phone: phone.trim(),
+          }),
+        });
+
+        if (signupRes.ok) {
+          const { error: autoLoginErr } =
+            await supabase.auth.signInWithPassword({
+              email: cleanEmail,
+              password,
+            });
+          if (autoLoginErr) {
+            throw new Error(autoLoginErr.message);
+          }
+          onAuthenticated?.();
+          return;
+        }
+
+        // Se a API respondeu com erro de negócio (ex.: e-mail já existe), exibe o erro
+        if (signupRes.status === 400 || signupRes.status === 409) {
+          const errPayload = (await signupRes.json().catch(() => ({}))) as {
+            error?: string;
+          };
+          throw new Error(errPayload.error || 'Erro ao criar conta.');
+        }
+
+        // Fallback direto para Supabase Auth caso /api/signup não esteja disponível
         const { data, error: signUpErr } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
@@ -98,10 +133,19 @@ export const AuthEmailScreen: React.FC<AuthEmailScreenProps> = ({
         if (data.session) {
           onAuthenticated?.();
         } else {
-          setInfo(
-            'Conta criada! Verifique sua caixa de entrada para confirmar o e-mail e depois faça login para iniciar seus 3 dias de teste gratuito.'
-          );
-          setMode('login');
+          // Tenta login imediato caso o projeto não exija confirmação
+          const { error: loginAfterErr } =
+            await supabase.auth.signInWithPassword({
+              email: cleanEmail,
+              password,
+            });
+          if (!loginAfterErr) {
+            onAuthenticated?.();
+          } else {
+            throw new Error(
+              'Conta criada, mas o Supabase está exigindo confirmação de e-mail. Desative "Confirm email" em Authentication → Providers → Email no Supabase ou configure SUPABASE_SERVICE_ROLE_KEY na Vercel.'
+            );
+          }
         }
       }
     } catch (err) {
