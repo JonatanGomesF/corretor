@@ -1,8 +1,35 @@
-import {
-  ACCESS_PRICE_BRL,
-  ADMIN_EMAIL,
-  verifyBearerUser,
-} from './_supabaseAdmin';
+import { createClient } from '@supabase/supabase-js';
+
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'jonatan.jc1919@gmail.com')
+  .trim()
+  .toLowerCase();
+const ACCESS_PRICE_BRL = Number(process.env.ACCESS_PRICE_BRL || 51);
+
+function getSupabaseAdmin() {
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  if (!url || !serviceRoleKey) {
+    throw new Error(
+      'SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY não configurados na Vercel.'
+    );
+  }
+  return createClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+async function verifyBearerUser(authHeader: string | undefined) {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    throw new Error('Token de autenticação ausente.');
+  }
+  const token = authHeader.slice(7).trim();
+  const admin = getSupabaseAdmin();
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data.user) {
+    throw new Error('Sessão inválida ou expirada.');
+  }
+  return { user: data.user, admin };
+}
 
 export default async function handler(req: any, res: any) {
   try {

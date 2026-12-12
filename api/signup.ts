@@ -1,4 +1,17 @@
-import { getSupabaseAdmin } from './_supabaseAdmin';
+import { createClient } from '@supabase/supabase-js';
+
+function getSupabaseAdmin() {
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  if (!url || !serviceRoleKey) {
+    throw new Error(
+      'SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY não configurados na Vercel.'
+    );
+  }
+  return createClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
@@ -27,9 +40,9 @@ export default async function handler(req: any, res: any) {
         .json({ error: 'A senha deve ter no mínimo 6 caracteres.' });
     }
     if (!cleanName) {
-      return res
-        .status(400)
-        .json({ error: 'Informe seu nome profissional ou nome da imobiliária.' });
+      return res.status(400).json({
+        error: 'Informe seu nome profissional ou nome da imobiliária.',
+      });
     }
 
     const admin = getSupabaseAdmin();
