@@ -13,6 +13,7 @@ function localApiDevPlugin(): Plugin {
       }
 
       const routes: Record<string, string> = {
+        '/api/keepalive': '/api/keepalive.ts',
         '/api/signup': '/api/signup.ts',
         '/api/create-pix': '/api/create-pix.ts',
         '/api/check-pix': '/api/check-pix.ts',
